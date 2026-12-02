@@ -1,231 +1,133 @@
 import { describe, it, expect } from 'vitest'
 import script from '../script'
 import { FormattedString } from '@grammyjs/parse-mode'
-import { LoreScriptApi, LoreScriptUserNoCompany } from 'lore-game-bot-script-api'
+import { LoreScriptApi, LoreScriptItem, LoreScriptUser } from 'lore-game-bot-script-api'
+import { LIMITS, runFileInSandbox } from '../../tools/sandbox.mjs'
+
+const scriptFile = new URL('../script.ts', import.meta.url)
+
+// The bot passes plain objects, not the package's classes, in these shapes (see SANDBOX.md)
+const item: LoreScriptItem = {
+    name: 'una moneta',
+}
+
+const user: LoreScriptUser = {
+    info: {
+        username: 'alice',
+        fullName: 'alice [B5]',
+        registeredAt: new Date('2025-03-14T09:26:53Z'),
+        bannedUntil: null,
+        lastLoreAt: new Date('2025-11-30T18:05:00Z')
+    },
+    progression: {
+        level: 5,
+        powerLevel: 1255
+    },
+    faction: {
+        name: 'Bene',
+    },
+    travel: {
+        currentSeasonName: `L'inferno 🔥`,
+    },
+    company: {
+        name: 'la FRODE sviluppata della galassia',
+    }
+}
+
+const companylessUser: LoreScriptUser = {
+    info: {
+        username: 'bob',
+        fullName: 'bob [N12]',
+        registeredAt: new Date('2024-10-02T21:40:11Z'),
+        bannedUntil: null,
+        lastLoreAt: new Date('2025-12-01T07:12:30Z')
+    },
+    progression: {
+        level: 12,
+        powerLevel: 8730
+    },
+    faction: {
+        name: 'Neutrale',
+    },
+    travel: {
+        currentSeasonName: `L'inferno 🔥`,
+    },
+    company: {}
+}
+
+const makeApi = (user: LoreScriptUser, content: (string | undefined)[]): LoreScriptApi => ({
+    item,
+    user,
+    args: { content },
+})
+
+const expectFormattedString = (result: FormattedString) => {
+    expect(result).toBeInstanceOf(FormattedString)
+    expect(result.text).toBeDefined()
+    expect(result.entities).toBeDefined()
+}
 
 describe('script', () => {
     it('exports a default function', () => {
         expect(script).toBeDefined()
         expect(typeof script).toBe('function')
     })
-    
+
     it('runs with no arguments', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: null,
-                lastLoreAt: new Date()
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: {
-                name: 'la FRODE sviluppata della galassia',  
-            }
-        },
-        {
-            content: []
-        })
-
-        const result: FormattedString = await script(api)
-
-        expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expectFormattedString(await script(makeApi(user, [])))
     })
 
     it('runs with arguments', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: null,
-                lastLoreAt: new Date()
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: {
-                name: 'la FRODE sviluppata della galassia',  
-            }
-        },
-        {
-            content: ['arg1', 'arg2']
-        })
-
-        const result: FormattedString = await script(api)
-
-        expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expectFormattedString(await script(makeApi(user, ['arg1', 'arg2'])))
     })
 
     it('runs with undefined arguments', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: null,
-                lastLoreAt: new Date()
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: {
-                name: 'la FRODE sviluppata della galassia',  
-            }
-        },
-        {
-            content: [undefined, undefined, undefined, undefined, undefined, undefined]
-        })
-
-        const result: FormattedString = await script(api)
-
-        expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expectFormattedString(await script(makeApi(user, [undefined, undefined, undefined, undefined, undefined, undefined])))
     })
 
     it('runs for companyless user', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: null,
-                lastLoreAt: new Date()
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: new LoreScriptUserNoCompany()
-        },
-        {
-            content: ['arg1', 'arg2']
-        })
-        
-        const result: FormattedString = await script(api)
-
-        expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expectFormattedString(await script(makeApi(companylessUser, ['arg1', 'arg2'])))
     })
 
     it('runs for banned user', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: new Date(),
-                lastLoreAt: new Date()
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: {
-                name: 'la FRODE sviluppata della galassia',  
-            }
-        },
-        {
-            content: ['arg1', 'arg2']
-        })
+        const banned: LoreScriptUser = { ...user, info: { ...user.info, bannedUntil: new Date('2026-01-01T00:00:00Z') } }
 
-        const result: FormattedString = await script(api)
-
-        expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expectFormattedString(await script(makeApi(banned, ['arg1', 'arg2'])))
     })
 
     it('runs for user with no lore history', async () => {
-        const api: LoreScriptApi = new LoreScriptApi({
-            name: 'una moneta',
-        }, 
-        { 
-            info: {
-                username: 'username123',
-                fullName: 'Mario Rossi',
-                registeredAt: new Date(),
-                bannedUntil: null,
-                lastLoreAt: null
-            },
-            progression: {
-                level: 4,
-                powerLevel: 10
-            },
-            faction: {
-                name: 'Il Male 👿',
-            },
-            travel: {
-                currentSeasonName: `L'inferno 🔥`,  
-            },
-            company: {
-                name: 'la FRODE sviluppata della galassia',  
-            }
-        },
-        {
-            content: ['arg1', 'arg2']
-        })
+        const newcomer: LoreScriptUser = {
+            ...user,
+            info: { ...user.info, fullName: 'alice [M1]', lastLoreAt: null },
+            progression: { level: 1, powerLevel: 1000 },
+            faction: { name: 'Male' },
+        }
 
-        const result: FormattedString = await script(api)
+        expectFormattedString(await script(makeApi(newcomer, ['arg1', 'arg2'])))
+    })
+})
+
+// Plain Node runs scripts the bot refuses: these run the script as the bot does (see SANDBOX.md)
+describe("script in the bot's sandbox", () => {
+    it('runs with no arguments', () => {
+        const { result } = runFileInSandbox(scriptFile, { api: makeApi(user, []) })
 
         expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toBeDefined()
-        expect(result.entities).toBeDefined()
+        expect(result.text.length).toBeLessThanOrEqual(LIMITS.textLength)
+    })
+
+    it('runs with arguments', () => {
+        const { result } = runFileInSandbox(scriptFile, { api: makeApi(user, ['arg1', 'arg2']) })
+
+        expect(result).toBeInstanceOf(FormattedString)
+        expect(result.text).toContain('arg1, arg2')
+        expect(result.text.length).toBeLessThanOrEqual(LIMITS.textLength)
+    })
+
+    it('runs for companyless user', () => {
+        const { result } = runFileInSandbox(scriptFile, { api: makeApi(companylessUser, ['arg1', 'arg2']) })
+
+        expect(result).toBeInstanceOf(FormattedString)
+        expect(result.text.length).toBeLessThanOrEqual(LIMITS.textLength)
     })
 })

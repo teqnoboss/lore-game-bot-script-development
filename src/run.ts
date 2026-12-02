@@ -2,34 +2,37 @@ import { FormattedString } from '@grammyjs/parse-mode'
 import script from './script'
 import { LoreScriptApi, LoreScriptArgs, LoreScriptItem, LoreScriptUser } from 'lore-game-bot-script-api'
 
+// The bot passes plain objects, not the package's classes, in these shapes (see SANDBOX.md)
 const item: LoreScriptItem = {
     name: 'una moneta',
 }
-const args: LoreScriptArgs = new LoreScriptArgs(['arg1', 'arg2'])
-const user: LoreScriptUser = { 
+const args: LoreScriptArgs = {
+    content: ['arg1', 'arg2'],
+}
+const user: LoreScriptUser = {
     info: {
-        username: 'username123',
-        fullName: 'Mario Rossi',
-        registeredAt: new Date(),
+        username: 'alice',
+        fullName: 'alice [B5]',
+        registeredAt: new Date('2025-03-14T09:26:53Z'),
         bannedUntil: null,
-        lastLoreAt: new Date()
+        lastLoreAt: new Date('2025-11-30T18:05:00Z')
     },
     progression: {
-        level: 4,
-        powerLevel: 10
+        level: 5,
+        powerLevel: 1255
     },
     faction: {
-        name: 'Il Male 👿',
+        name: 'Bene',
     },
     travel: {
-        currentSeasonName: `L'inferno 🔥`,  
+        currentSeasonName: `L'inferno 🔥`,
     },
     company: {
-        name: 'la FRODE sviluppata della galassia',  
+        name: 'la FRODE sviluppata della galassia',
     }
 }
 
-const api: LoreScriptApi = new LoreScriptApi(item, user, args)
+const api: LoreScriptApi = { item, user, args }
 const result: FormattedString = await script(api)
 
 console.log(result)

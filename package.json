@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/run.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sandbox": "node tools/sandbox.mjs"
   },
   "dependencies": {
     "@grammyjs/parse-mode": "^2.2.0",
