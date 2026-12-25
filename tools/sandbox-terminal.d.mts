@@ -15,5 +15,8 @@ export declare function showNote(text: string): void
 /** Prints what went wrong, on stderr */
 export declare function showProblem(text: string): void
 
+/** A line on a run: its text's length against the limit, its entities and, if asked, its time */
+export declare function statusOf(run: SandboxRun, options: { time: boolean }): string
+
 /** Prints a script's answer, after its warnings */
 export declare function showRun(run: SandboxRun): void

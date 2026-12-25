@@ -69,8 +69,18 @@ describe('createSession', () => {
         const session = createSession({ file, api: defaultApi, at })
         await new Promise((resolve) => setTimeout(resolve, 30))
 
-        expect(session.summary).toContain('used by alice [B5] at 2026-07-01 12:00 (Europe/Rome)')
+        expect(session.summary()).toContain('used by alice [B5] at 2026-07-01 12:00 (Europe/Rome)')
         expect(Number(textOf(session.run([]))) - at).toBeGreaterThanOrEqual(25)
+    })
+
+    it('can change the user', () => {
+        writeFileSync(file, returning('${api.user.info.username} ${api.user.info.fullName}'))
+        const session = createSession({ file, api: defaultApi })
+        session.setUser('bob')
+
+        expect(textOf(session.run([]))).toBe('bob bob [B5]')
+        expect(session.summary()).toContain('used by bob [B5] at')
+        expect(session.summary('nobody')).toContain('used by nobody at')
     })
 
     it('needs a script', () => {

@@ -12,12 +12,17 @@ export interface Problem {
  */
 export declare function parseCommand(line: string, itemName: string): { args: string[], problem?: undefined } | Problem
 
+/** The api as another user would have it; the full name follows from the username, the faction and the level */
+export declare function withUser(api: LoreScriptApi, username: string, faction?: string): LoreScriptApi
+
 /** `warnings` are those that no earlier use gave */
 export type SessionRun = SandboxRun & { problem?: undefined } | Problem
 
 export interface Session {
-    /** What is tested, who uses it and when the clock starts */
-    summary: string
+    /** What is tested, who uses it (the user's full name by default) and when the clock starts */
+    summary(user?: string): string
+    /** Gives the user another username, the rest unchanged */
+    setUser(username: string): void
     run(args: string[]): SessionRun
     /** Runs the script with a line typed to the bot, as parseCommand reads it */
     use(line: string): SessionRun

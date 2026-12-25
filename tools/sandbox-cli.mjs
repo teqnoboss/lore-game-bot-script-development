@@ -5,7 +5,8 @@ import { createInterface } from 'node:readline'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { parseRomeTime } from './rome-time.mjs'
-import { createSession } from './sandbox-session.mjs'
+import { createSession, withUser } from './sandbox-session.mjs'
+import { readToken, runTelegram } from './sandbox-telegram.mjs'
 import { showNote, showProblem, showRun } from './sandbox-terminal.mjs'
 import { TIME_ZONE, defaultApi } from './sandbox.mjs'
 
@@ -26,9 +27,11 @@ piped in; the exit code is then 1 if any use fails.
 
 Options:
   --item "<name>"            the item's name (${defaultApi.item.name})
-  --user <username>          the player's username (${defaultApi.user.info.username})
+  --user <username>          the player's username (${defaultApi.user.info.username}; with --telegram, yours there)
   --faction <faction>        ${FACTIONS.join(', ')} (${defaultApi.user.faction.name})
   --at "<YYYY-MM-DD HH:MM>"  when the script's clock starts, in ${TIME_ZONE} time (now)
+  --telegram                 test it in Telegram, through a bot of yours: see "Test in
+                             Telegram" in README.md
   --help                     show this help
   --                         what follows goes to the script, even if it starts with --`
 
@@ -45,31 +48,27 @@ export function parseOptions(argv) {
         allowPositionals: true,
         options: {
             item: { type: 'string', default: defaultApi.item.name },
-            user: { type: 'string', default: defaultApi.user.info.username },
+            user: { type: 'string' },
             faction: { type: 'string', default: defaultApi.user.faction.name },
             at: { type: 'string' },
+            telegram: { type: 'boolean', default: false },
             help: { type: 'boolean', default: false },
         },
     })
     const [file = 'src/script.ts', ...args] = positionals.map(unmark)
-    const username = unmark(values.user)
+    const { telegram, help } = values
     const { faction } = values
     if (!FACTIONS.includes(faction)) throw new Error(`--faction is one of ${FACTIONS.join(', ')}, not "${unmark(faction)}"`)
-    const { user } = defaultApi
+    if (telegram && args.length > 0) throw new Error('--telegram takes no arguments for the script: send them in the chat')
+    const item = { name: unmark(values.item) }
     return {
         file,
         args,
-        api: {
-            ...defaultApi,
-            item: { name: unmark(values.item) },
-            user: {
-                ...user,
-                info: { ...user.info, username, fullName: `${username} [${faction[0]}${user.progression.level}]` },
-                faction: { name: faction },
-            },
-        },
+        api: withUser({ ...defaultApi, item }, unmark(values.user) ?? defaultApi.user.info.username, faction),
+        userGiven: values.user !== undefined,
         at: values.at === undefined ? undefined : parseRomeTime(unmark(values.at)),
-        help: values.help,
+        telegram,
+        help,
     }
 }
 
@@ -131,17 +130,32 @@ function runPiped(session) {
     })
 }
 
-function main(argv) {
+async function testInTelegram(options) {
+    const stop = new AbortController()
+    process.once('SIGINT', () => stop.abort())
+    await runTelegram({
+        token: readToken(),
+        options,
+        say: (text, { problem = false } = {}) => problem ? showProblem(text) : showNote(text),
+        signal: stop.signal,
+    })
+}
+
+async function main(argv) {
     try {
         const options = parseOptions(argv)
         if (options.help) {
             console.log(HELP)
             return
         }
+        if (options.telegram) {
+            await testInTelegram(options)
+            return
+        }
         const session = createSession(options)
         const withArguments = options.args.length > 0
         const interactive = !withArguments && process.stdin.isTTY && process.stdout.isTTY
-        if (interactive) showNote(`${session.summary}\n`)
+        if (interactive) showNote(`${session.summary()}\n`)
         const accepted = show(session.run(options.args))
         if (interactive) {
             prompt(session)
@@ -156,5 +170,5 @@ function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    main(process.argv.slice(2))
+    await main(process.argv.slice(2))
 }

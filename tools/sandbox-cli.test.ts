@@ -18,13 +18,14 @@ describe('parseOptions', () => {
     it('has defaults for everything', () => {
         const { api, ...rest } = parseOptions([])
 
-        expect(rest).toEqual({ file: 'src/script.ts', args: [], at: undefined, help: false })
+        expect(rest).toEqual({ file: 'src/script.ts', args: [], userGiven: false, at: undefined, telegram: false, help: false })
         expect(api.user.info.fullName).toBe('alice [B5]')
     })
 
     it('keeps the full name consistent with the user and the faction', () => {
-        const { api, at } = parseOptions(['x.ts', '--item', 'un dado', '--user', 'bob', '--faction', 'Neutrale', '--at', '2026-01-15 12:00'])
+        const { api, userGiven, at } = parseOptions(['x.ts', '--item', 'un dado', '--user', 'bob', '--faction', 'Neutrale', '--at', '2026-01-15 12:00'])
 
+        expect(userGiven).toBe(true)
         expect(api.item.name).toBe('un dado')
         expect(api.user.info).toMatchObject({ username: 'bob', fullName: 'bob [N5]' })
         expect(api.user.faction.name).toBe('Neutrale')
@@ -41,6 +42,7 @@ describe('parseOptions', () => {
         expect(() => parseOptions(['--colour'])).toThrow('--colour')
         expect(() => parseOptions(['--faction', 'Caos'])).toThrow('--faction is one of Bene, Male, Neutrale, not "Caos"')
         expect(() => parseOptions(['--at', 'noon'])).toThrow('not a time')
+        expect(() => parseOptions(['x.ts', 'uno', '--telegram'])).toThrow('--telegram takes no arguments')
     })
 })
 

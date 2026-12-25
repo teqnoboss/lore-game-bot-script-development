@@ -85,12 +85,17 @@ export function showProblem(text) {
     console.error(isStyled(process.stderr) ? paint(text, RED) : text)
 }
 
+/** A line on a run: its text's length against the limit, its entities and, if asked, its time */
+export function statusOf({ result: { text, entities }, elapsedMs }, { time }) {
+    const status = `OK: ${text.length}/${LIMITS.textLength} characters, ${entities.length} entities`
+    return time ? `${status}, ${Math.round(elapsedMs)} ms` : status
+}
+
 /** Prints a script's answer, after its warnings */
-export function showRun({ result, warnings, elapsedMs }) {
-    const { text, entities } = result
+export function showRun(run) {
+    const { result: { text, entities }, warnings } = run
     const styled = isStyled(process.stdout)
     for (const warning of warnings) showProblem(`warning: ${warning}`)
     console.log(styled ? renderAnsi(text, entities) : renderEntities(text, entities))
-    const time = styled ? `, ${Math.round(elapsedMs)} ms` : ''
-    showNote(`\nOK: ${text.length}/${LIMITS.textLength} characters, ${entities.length} entities${time}`)
+    showNote(`\n${statusOf(run, { time: styled })}`)
 }

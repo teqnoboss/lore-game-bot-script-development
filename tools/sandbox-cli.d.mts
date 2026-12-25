@@ -5,8 +5,11 @@ export interface CliOptions {
     /** The script's arguments */
     args: string[]
     api: LoreScriptApi
+    /** Whether --user chose the player, rather than the default */
+    userGiven: boolean
     /** When the script's clock starts, as epoch ms; the real time if undefined */
     at: number | undefined
+    telegram: boolean
     help: boolean
 }
 

@@ -24,6 +24,19 @@ export function parseCommand(line, itemName) {
     return { args: splitOnSpaces(usa[2] ?? '') }
 }
 
+/** The api as another user would have it; the full name follows from the username, the faction and the level */
+export function withUser(api, username, faction = api.user.faction.name) {
+    const { user } = api
+    return {
+        ...api,
+        user: {
+            ...user,
+            info: { ...user.info, username, fullName: `${username} [${faction[0]}${user.progression.level}]` },
+            faction: { name: faction },
+        },
+    }
+}
+
 /** Starts a session; throws an Error if there is no such script */
 export function createSession({ file, api, at }) {
     if (!existsSync(file)) throw new Error(`There is no file ${file}`)
@@ -43,7 +56,11 @@ export function createSession({ file, api, at }) {
     }
 
     return {
-        summary: `${file} as "${api.item.name}", used by ${api.user.info.fullName} at ${formatRomeTime(at ?? startedAt)} (${TIME_ZONE})`,
+        summary: (user = api.user.info.fullName) =>
+            `${file} as "${api.item.name}", used by ${user} at ${formatRomeTime(at ?? startedAt)} (${TIME_ZONE})`,
+        setUser(username) {
+            api = withUser(api, username)
+        },
         run,
         use(line) {
             const { args, problem } = parseCommand(line, api.item.name)
