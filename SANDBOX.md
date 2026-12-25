@@ -57,6 +57,6 @@ function imul(a: number, b: number): number {
 - `user.faction.name` is the bare word `Bene`, `Male` or `Neutrale`, with no emoji and no article.
 - `user.progression.powerLevel` runs in the thousands even at low levels (1255 at level 5, for one).
 - `user.company` has `name` only when the user has a company: a user without one gets the package's `LoreScriptUserNoCompany`, which has no fields, so check with `'name' in user.company`.
-- `args.content` is an array of strings, empty when the item is used without arguments.
+- `args.content` is an array of strings: the text after `#` in `/usa <words of the item's name> # <arguments>`, split on spaces; empty when the item is used without arguments.
 
 `src/run.ts`, the tests and `npm run sandbox` pass data in these shapes.

@@ -21,12 +21,16 @@ export interface SandboxOptions {
     api?: LoreScriptApi
     /** Replaces `api.args.content` */
     args?: string[]
+    /** When the script's clock starts, as a Date or epoch ms; it advances normally from there. The real time if omitted */
+    now?: Date | number
 }
 
 export interface SandboxRun {
     result: FormattedString
     /** One per top-level import removed */
     warnings: string[]
+    /** The script's run time, which the bot limits to `LIMITS.timeoutMs` */
+    elapsedMs: number
 }
 
 /** Runs a script's source as the bot does, or throws a SandboxError with the reason it would refuse it */

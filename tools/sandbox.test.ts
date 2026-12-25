@@ -57,6 +57,54 @@ describe('sandbox', () => {
         expect(textOf(source)).toBe('false true true')
     })
 
+    it('starts the clock at now, and lets it advance', () => {
+        const now = new Date('2026-07-01T10:00:00Z')
+        const source = returning('${Date.now()} ${new Date().getTime()} ${Date.parse(Date())}')
+
+        for (const start of [now, now.getTime()]) {
+            const times = runInSandbox(source, { now: start }).result.text.split(' ').map(Number)
+            for (const time of times) {
+                expect(time).toBeGreaterThanOrEqual(now.getTime())
+                expect(time).toBeLessThan(now.getTime() + 5_000)
+            }
+        }
+
+        const waiting = returning('${(() => { const start = Date.now(); while (Date.now() < start + 20); return new Date().getTime() - start })()}')
+        expect(Number(runInSandbox(waiting, { now }).result.text)).toBeGreaterThanOrEqual(20)
+    })
+
+    it('starts the argument-less Intl formats at now too', () => {
+        const source = returning('${new Intl.DateTimeFormat("sv-SE").format()} ${new Intl.DateTimeFormat("sv-SE").formatToParts().map((part) => part.value).join("")}')
+
+        expect(runInSandbox(source, { now: new Date('2026-07-01T10:00:00Z') }).result.text).toBe('2026-07-01 2026-07-01')
+    })
+
+    it('leaves the rest of Date as it is when given now', () => {
+        const source = `export default async function (api: any) {
+            class Day extends Date {}
+            const at = new Date(Date.UTC(2026, 6, 1, 10))
+            return fmt\`\${JSON.stringify([
+                at.toISOString(),
+                new Date(0).getTime(), new Date(at).getTime() === at.getTime(), Date.UTC(1970, 0, 2), Date.parse('1970-01-01T00:00:01Z'),
+                new Date() instanceof Date, new Date().constructor === Date, new Day() instanceof Day, new Day(7).getTime(),
+                Date.name, Date.length, typeof Date(), Date.now.name,
+                new Intl.DateTimeFormat('it-IT', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Rome' }).format(at),
+                api.user.info.registeredAt instanceof Date, api.user.info.registeredAt.toISOString(),
+            ])}\`
+        }`
+        const plain = runInSandbox(source).result.text
+
+        expect(runInSandbox(source, { now: 0 }).result.text).toBe(plain)
+        expect(JSON.parse(plain)).toEqual([
+            '2026-07-01T10:00:00.000Z',
+            0, true, 86_400_000, 1000,
+            true, true, true, 7,
+            'Date', 7, 'string', 'now',
+            '01/07/26, 12:00',
+            false, '2025-03-14T09:26:53.000Z',
+        ])
+    })
+
     it('refuses a plain string', () => {
         expect(() => runInSandbox('export default async function () { return "hello" }'))
             .toThrow(/plain string, not a FormattedString/)

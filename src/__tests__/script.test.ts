@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest'
 import script from '../script'
 import { FormattedString } from '@grammyjs/parse-mode'
 import { LoreScriptApi, LoreScriptItem, LoreScriptUser } from 'lore-game-bot-script-api'
-import { LIMITS, runFileInSandbox } from '../../tools/sandbox.mjs'
+import { LIMITS, renderEntities, runFileInSandbox } from '../../tools/sandbox.mjs'
 
 const scriptFile = new URL('../script.ts', import.meta.url)
 
 // The bot passes plain objects, not the package's classes, in these shapes (see SANDBOX.md)
 const item: LoreScriptItem = {
-    name: 'una moneta',
+    name: 'la macchina della fusione',
 }
 
 const user: LoreScriptUser = {
@@ -107,6 +107,32 @@ describe('script', () => {
     })
 })
 
+describe('fusion', () => {
+    // As typed after the #, split on spaces as the bot does
+    const answerTo = async (typed: string) => {
+        const { text, entities } = await script(makeApi(user, typed.split(' ')))
+        return renderEntities(text, entities)
+    }
+
+    it('fuses two words, with or without spaces around the &, in any case', async () => {
+        for (const typed of ['patata & pomodoro', 'patata&pomodoro', 'patata &pomodoro', ' PATATA  & Pomodoro']) {
+            expect(await answerTo(typed)).toBe('<bold>Patatodoro</bold>')
+        }
+        expect(await answerTo('cane & gatto')).toBe('<bold>Canatto</bold>')
+        expect(await answerTo('bar & cane')).toBe('<bold>Barane</bold>')
+    })
+
+    it('answers something even when nothing is left of the words', async () => {
+        expect(await answerTo('io & x')).toBe('<bold>Iox</bold>')
+    })
+
+    it('gives the syntax without two words', async () => {
+        for (const typed of ['', 'patata', 'patata &', '& pomodoro', 'patata & pomodoro & cane']) {
+            expect(await answerTo(typed)).toBe('Sintassi: <code>/usa la macchina della fusione # nome1 & nome2</code>')
+        }
+    })
+})
+
 // Plain Node runs scripts the bot refuses: these run the script as the bot does (see SANDBOX.md)
 describe("script in the bot's sandbox", () => {
     it('runs with no arguments', () => {
@@ -117,10 +143,10 @@ describe("script in the bot's sandbox", () => {
     })
 
     it('runs with arguments', () => {
-        const { result } = runFileInSandbox(scriptFile, { api: makeApi(user, ['arg1', 'arg2']) })
+        const { result } = runFileInSandbox(scriptFile, { api: makeApi(user, ['patata', '&', 'pomodoro']) })
 
         expect(result).toBeInstanceOf(FormattedString)
-        expect(result.text).toContain('arg1, arg2')
+        expect(result.text).toBe('Patatodoro')
         expect(result.text.length).toBeLessThanOrEqual(LIMITS.textLength)
     })
 

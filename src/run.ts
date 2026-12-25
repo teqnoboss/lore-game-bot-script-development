@@ -4,10 +4,10 @@ import { LoreScriptApi, LoreScriptArgs, LoreScriptItem, LoreScriptUser } from 'l
 
 // The bot passes plain objects, not the package's classes, in these shapes (see SANDBOX.md)
 const item: LoreScriptItem = {
-    name: 'una moneta',
+    name: 'la macchina della fusione',
 }
 const args: LoreScriptArgs = {
-    content: ['arg1', 'arg2'],
+    content: ['patata', '&', 'pomodoro'],
 }
 const user: LoreScriptUser = {
     info: {

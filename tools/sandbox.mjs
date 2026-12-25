@@ -1,9 +1,8 @@
 // Runs a script the way LoreGameBot does: compiled to CommonJS, in a restricted
 // sandbox, with 5 s of work and a FormattedString as its only accepted result.
-// See SANDBOX.md for what the bot allows. Usage: npm run sandbox -- [file] [args...]
+// See SANDBOX.md for what the bot allows; `npm run sandbox` is in sandbox-cli.mjs.
 
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import vm from 'node:vm'
 import * as parseMode from '@grammyjs/parse-mode'
 import ts from 'typescript'
@@ -48,9 +47,34 @@ Function = undefined
 globalThis = undefined
 `
 
+// Moves the script's clock by `offset` ms. A Proxy, so that Date stays callable without `new`
+// and subclassable. The argument-less Intl formats read the engine's clock, not Date's.
+const SHIFT_CLOCK = `(function (offset) {
+    var RealDate = Date
+    var realNow = Date.now
+    var now = { now() { return realNow() + offset } }.now
+    Object.defineProperty(RealDate, 'now', { value: now })
+    Date = new Proxy(RealDate, {
+        apply: () => new RealDate(now()).toString(),
+        construct: (target, args, newTarget) => Reflect.construct(target, args.length > 0 ? args : [now()], newTarget),
+    })
+    Object.defineProperty(RealDate.prototype, 'constructor', { value: Date })
+
+    var proto = Intl.DateTimeFormat.prototype
+    var { get: getFormat } = Object.getOwnPropertyDescriptor(proto, 'format')
+    var { formatToParts } = proto
+    Object.defineProperty(proto, 'format', { get() {
+        var format = getFormat.call(this)
+        return (date) => format(date === undefined ? now() : date)
+    } })
+    Object.defineProperty(proto, 'formatToParts', { value: { formatToParts(date) {
+        return formatToParts.call(this, date === undefined ? now() : date)
+    } }.formatToParts })
+})`
+
 // Made-up data in the shapes the bot sends
 export const defaultApi = {
-    item: { name: 'una moneta' },
+    item: { name: 'la macchina della fusione' },
     user: {
         info: {
             username: 'alice',
@@ -118,10 +142,10 @@ function describe(error) {
 }
 
 /**
- * Runs a script's source as the bot does. Returns its result and the warnings,
- * or throws a SandboxError with the reason the bot would refuse it.
+ * Runs a script's source as the bot does. Returns its result, the warnings and its
+ * run time, or throws a SandboxError with the reason the bot would refuse it.
  */
-export function runInSandbox(source, { api = defaultApi, args } = {}) {
+export function runInSandbox(source, { api = defaultApi, args, now } = {}) {
     const bytes = Buffer.byteLength(source, 'utf8')
     if (bytes > LIMITS.scriptBytes) {
         throw new SandboxError(`The script is ${bytes} bytes, over the bot's 3,000,000`)
@@ -134,11 +158,13 @@ export function runInSandbox(source, { api = defaultApi, args } = {}) {
     for (const name of GRAMMY_GLOBALS) globals[name] = parseMode[name]
     // afterEvaluate: the script's promise jobs run inside the time limit too
     const context = vm.createContext(globals, { microtaskMode: 'afterEvaluate' })
+    if (now !== undefined) vm.runInContext(SHIFT_CLOCK, context)(Number(now) - Date.now())
     vm.runInContext(SETUP, context)
 
     const load = vm.runInContext(`(function (exports, module, require) {\n${code}\n})`, context, { filename: 'script.js', lineOffset: -1 })
     const state = { settled: false }
     context.__sandbox = { load, api: apiFromAnotherRealm({ ...api, args: { content: args ?? api.args.content } }), state }
+    const startedAt = performance.now()
     try {
         vm.runInContext(`(function (s) {
             delete __sandbox
@@ -155,6 +181,7 @@ export function runInSandbox(source, { api = defaultApi, args } = {}) {
         throw new SandboxError(`The script failed: ${describe(error)}`)
     }
 
+    const elapsedMs = performance.now() - startedAt
     if (!state.settled) throw new SandboxError(`The script's promise never settled (there are no timers)`)
     if ('error' in state) throw new SandboxError(`The script failed: ${describe(state.error)}`)
     const result = state.value
@@ -164,7 +191,7 @@ export function runInSandbox(source, { api = defaultApi, args } = {}) {
     if (result.text.length > LIMITS.textLength) {
         throw new SandboxError(`The result's text is ${result.text.length} characters, over Telegram's ${LIMITS.textLength}`)
     }
-    return { result, warnings }
+    return { result, warnings, elapsedMs }
 }
 
 /** Runs a script file as the bot does: `runInSandbox` on its contents */
@@ -193,20 +220,4 @@ export function renderEntities(text, entities) {
         if (at < text.length) out += text[at]
     }
     return out
-}
-
-function main([file = 'src/script.ts', ...args]) {
-    try {
-        const { result, warnings } = runFileInSandbox(file, args.length > 0 ? { args } : {})
-        for (const warning of warnings) console.warn(`warning: ${warning}`)
-        console.log(renderEntities(result.text, result.entities))
-        console.log(`\nOK: ${result.text.length}/${LIMITS.textLength} characters, ${result.entities.length} entities`)
-    } catch (error) {
-        console.error(error instanceof SandboxError ? error.message : describe(error))
-        process.exitCode = 1
-    }
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    main(process.argv.slice(2))
 }
